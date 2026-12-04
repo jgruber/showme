@@ -1,0 +1,15 @@
+services:
+  showme:
+    image: ghcr.io/jgruber/showme:latest
+    container_name: showme
+    restart: unless-stopped
+    ports:
+      - "3102:3000"
+    environment:
+      PORT: "3000"
+      NODE_ENV: "production"
+    volumes:
+      - showme_data:/app/data
+
+volumes:
+  showme_data:

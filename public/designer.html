@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Deck designer — Show Me Don't Tell Me</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="/css/base.css" />
+  <link rel="stylesheet" href="/css/designer.css" />
+</head>
+<body class="designer">
+  <div class="topbar">
+    <div class="brand">Deck designer</div>
+    <div class="room"><a href="/">← home</a></div>
+  </div>
+  <main class="designer-main">
+    <section class="card">
+      <h2>Decks</h2>
+      <div class="row">
+        <select id="deckSelect" style="flex:1"></select>
+        <button id="activateDeck" class="primary">Set active</button>
+        <button id="deleteDeck" class="danger">Delete</button>
+      </div>
+      <div class="row">
+        <input id="newDeckName" type="text" placeholder="new deck name" style="flex:1" maxlength="80" />
+        <button id="createDeck" class="primary">Create deck</button>
+      </div>
+      <p class="hint" id="deckStatus">—</p>
+    </section>
+
+    <section class="card">
+      <h2>Rename deck</h2>
+      <div class="row">
+        <input id="renameDeck" type="text" placeholder="deck name" style="flex:1" maxlength="80" />
+        <button id="saveRename" class="primary">Save name</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Cards</h2>
+      <p class="hint">One card per line: either <code>Topic: Subject</code> or just <code>Subject</code> (defaults to Things). Topics: People, Traits, Things, Places, NSFW.</p>
+      <textarea id="cardsText" rows="22" placeholder="People: Taylor Swift
+Things: Toaster
+Places: Paris"></textarea>
+      <div class="row">
+        <button id="saveCards" class="primary">Save cards</button>
+        <span class="hint" id="cardCount">—</span>
+      </div>
+    </section>
+  </main>
+  <script src="/js/designer.js"></script>
+</body>
+</html>

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Main board — Show Me Don't Tell Me</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="/css/base.css" />
+  <link rel="stylesheet" href="/css/board.css" />
+</head>
+<body class="board">
+  <div class="topbar">
+    <div class="brand">Show Me Don’t Tell Me — Board</div>
+    <div class="topbar-right">
+      <div class="room">Room <code id="roomCode">LOBBY</code></div>
+      <button id="openRules" class="ghost rules-btn" type="button">ℹ Rules</button>
+    </div>
+  </div>
+
+  <main>
+    <!-- Lobby: show QR codes for each player -->
+    <section id="lobby" class="lobby" hidden>
+      <h1>Scan to join</h1>
+      <p class="hint">Each player: scan the QR for your slot, type a name, tap Ready.</p>
+      <div class="qr-grid" id="qrGrid"></div>
+      <p class="hint" id="lobbyStatus">Waiting for host to start…</p>
+    </section>
+
+    <!-- Game play -->
+    <section id="play" class="play" hidden>
+      <div class="play-top">
+        <div class="active-info">
+          <div class="active-label">Clue-giver</div>
+          <div class="active-name" id="activeName">—</div>
+          <div class="active-team" id="activeTeam"></div>
+        </div>
+        <div class="timer-wrap" id="timerWrap">
+          <svg class="timer-ring" viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="timer-track" cx="60" cy="60" r="54" />
+            <circle class="timer-fill" id="timerFill" cx="60" cy="60" r="54" />
+          </svg>
+          <div class="timer-sec" id="timerSec">—</div>
+        </div>
+        <div class="scores-strip" id="scoresStrip"></div>
+      </div>
+
+      <div class="middle">
+        <div class="die-stage">
+          <div class="die" id="die">
+            <div class="die-face face-0" data-face="SHOW">🥁</div>
+            <div class="die-face face-1" data-face="SHOW">🥁</div>
+            <div class="die-face face-2" data-face="ONE_SYLLABLE">1</div>
+            <div class="die-face face-3" data-face="ONE_SYLLABLE">1</div>
+            <div class="die-face face-4" data-face="FREESTYLE">🗣️</div>
+            <div class="die-face face-5" data-face="FREESTYLE">🗣️</div>
+          </div>
+        </div>
+
+        <div class="mode-panel" id="modePanel">
+          <div class="mode-label">Mode</div>
+          <div class="mode-face" id="modeFace">roll to begin</div>
+          <div class="mode-rule" id="modeRule">—</div>
+        </div>
+      </div>
+
+      <div class="turn-cards" id="turnCards"></div>
+
+      <div class="status" id="statusBanner"></div>
+    </section>
+
+    <!-- Rules overlay -->
+    <div id="rulesBackdrop" class="rules-backdrop" hidden></div>
+    <section id="rulesOverlay" class="rules-overlay" hidden aria-label="Rules">
+      <div class="rules-inner">
+        <div class="rules-head">
+          <h2>How to play</h2>
+          <button id="closeRules" class="ghost" aria-label="Close">✕</button>
+        </div>
+        <div class="rules-body">
+          <section>
+            <h3>The game</h3>
+            <p>Teammates guess the subject on your card before the 60-second timer runs out. You give clues under whatever rule the die lands on.</p>
+          </section>
+          <section>
+            <h3>The three die faces</h3>
+            <ul class="rules-modes">
+              <li class="mode-SHOW"><strong>Show Don’t Tell</strong> — No words. No sounds. Act it out. Props allowed.</li>
+              <li class="mode-ONE_SYLLABLE"><strong>One Syllable</strong> — Speak freely — but only single-syllable words.</li>
+              <li class="mode-FREESTYLE"><strong>Freestyle</strong> — Any words except the one on the card. No gestures.</li>
+            </ul>
+            <p class="hint">Each face is on two of the die’s six sides, so every mode is equally likely.</p>
+          </section>
+          <section>
+            <h3>A turn</h3>
+            <ol>
+              <li>Your turn — tap <strong>ROLL</strong> on your phone.</li>
+              <li>Tap <strong>Reveal</strong>: the 60-second timer starts and your card appears on your phone only.</li>
+              <li>Give clues under the rolled mode. Teammates shout guesses out loud.</li>
+              <li><strong>Got it (+1)</strong> scores the card and draws the next. <strong>Foul</strong> discards (no score) when you break the rule. <strong>Skip</strong> passes within the per-turn skip budget.</li>
+              <li>Timer hits zero — turn ends, score banked, next clue-giver rolls.</li>
+            </ol>
+          </section>
+          <section>
+            <h3>Winning</h3>
+            <p>First team to reach the <strong>Win target</strong> (configurable in Settings) wins.</p>
+          </section>
+          <p class="hint">Game mechanics inspired by <em>Tell Me Without Telling Me</em> (Spin Master).</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Game-over winner banner -->
+    <section id="winner" class="winner-overlay" hidden>
+      <div class="winner-inner">
+        <div class="winner-label">WINNER</div>
+        <div class="winner-name" id="winnerName">—</div>
+        <div class="winner-score" id="winnerScore">0</div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/client.js"></script>
+  <script src="/js/board.js"></script>
+</body>
+</html>

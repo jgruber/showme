@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>Player — Show Me Don't Tell Me</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="/css/base.css" />
+  <link rel="stylesheet" href="/css/player.css" />
+</head>
+<body class="player">
+  <div class="topbar">
+    <div class="brand" id="brand">Player</div>
+    <div class="topbar-right">
+      <div class="room">Room <code id="roomCode">LOBBY</code></div>
+      <button id="openSettings" class="gear" title="Settings &amp; game controls" aria-label="Settings">⚙</button>
+    </div>
+  </div>
+
+  <main class="player-main">
+    <!-- Slot picker (if URL doesn't include slot) -->
+    <section id="slotPicker" class="card" hidden>
+      <h2>Pick a slot</h2>
+      <div class="row" id="slotButtons"></div>
+    </section>
+
+    <!-- Name entry (shown until ready) -->
+    <section id="nameEntry" class="card" hidden>
+      <h2>You are <span id="slotLabel"></span></h2>
+      <label>Your name
+        <input id="nameInput" type="text" placeholder="Type your name" autocomplete="off" />
+      </label>
+      <label style="margin-top:10px;display:block">Team
+        <select id="teamSelect">
+          <option value="A">Team A</option>
+          <option value="B">Team B</option>
+        </select>
+      </label>
+      <div class="row">
+        <button id="readyBtn" class="primary">Ready</button>
+        <button id="pickSlotBtn" class="ghost">Pick different slot</button>
+      </div>
+      <p class="hint" id="readyStatus"></p>
+    </section>
+
+    <!-- Waiting (not your turn) -->
+    <section id="waitPanel" class="card" hidden>
+      <div class="mini-status">
+        <div>Phase: <strong id="phaseLabel">—</strong></div>
+        <div>You: <strong id="meName">—</strong> (<span id="meTeam">—</span>)</div>
+      </div>
+      <div class="active-banner" id="activeBanner">Waiting for your turn…</div>
+      <div class="guesser-hint" id="guesserHint" hidden>
+        <p><strong id="performerName">—</strong> is performing — guess out loud!</p>
+        <p class="hint">Mode: <strong id="guesserMode">—</strong></p>
+        <p class="hint" id="guesserRule"></p>
+        <div class="phone-timer" id="phoneTimer">—</div>
+      </div>
+    </section>
+
+    <!-- Your turn as clue-giver -->
+    <section id="turnPanel" class="card" hidden>
+      <div class="mini-status">
+        <div>Your turn!</div>
+        <div>Team: <strong id="meTeam2">—</strong></div>
+      </div>
+
+      <div id="rollBlock">
+        <p>Tap <strong>ROLL</strong> to see your mode for this turn.</p>
+        <button id="rollBtn" class="primary big">🎲 ROLL</button>
+      </div>
+
+      <div id="revealBlock" hidden>
+        <p>You rolled: <strong id="rolledFace">—</strong></p>
+        <p class="hint" id="rolledRule">—</p>
+        <p>Ready to start the 60-second timer?</p>
+        <button id="revealBtn" class="primary big">Reveal my card &amp; start</button>
+      </div>
+
+      <div id="performBlock" hidden>
+        <div class="card-view">
+          <div class="card-topic" id="cardTopic">—</div>
+          <div class="card-subject" id="cardSubject">—</div>
+          <div class="card-mode">
+            <span id="performMode">—</span> <span class="hint" id="performRule"></span>
+          </div>
+        </div>
+        <div class="phone-timer big-timer" id="phoneTimerActive">—</div>
+        <div class="row">
+          <button id="gotBtn" class="good big">✓ Got it (+1)</button>
+          <button id="skipBtn" class="ghost">Skip (<span id="skipsLeftInline">0</span>)</button>
+          <button id="foulBtn" class="danger">Foul (new card)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Lobby status (only shown while in lobby after ready) -->
+    <section id="lobbyStatus" class="card" hidden>
+      <h2>Lobby</h2>
+      <p class="hint">Players who join:</p>
+      <div class="players-mini" id="playersMini"></div>
+      <p class="hint" style="margin-top:12px">Anyone can open <strong>⚙ Settings</strong> (top-right) to load a deck, tweak the pool, and start the game.</p>
+    </section>
+  </main>
+
+  <!-- Settings drawer: slides in from the right -->
+  <div id="settingsBackdrop" class="drawer-backdrop" hidden></div>
+  <aside id="settingsDrawer" class="drawer" hidden aria-label="Settings">
+    <header class="drawer-head">
+      <h2>Settings &amp; controls</h2>
+      <button id="closeSettings" class="ghost" aria-label="Close">✕</button>
+    </header>
+
+    <section class="drawer-card">
+      <h3>Game setup <span class="hint">(lobby only)</span></h3>
+      <label>Players in pool:
+        <select id="setNumPlayers">
+          <option>2</option><option>3</option><option>4</option>
+          <option>5</option><option>6</option><option>7</option><option>8</option>
+        </select>
+      </label>
+      <label>Turn seconds:
+        <input id="setTurnSeconds" type="number" min="15" max="180" />
+      </label>
+      <label>Win at (cards):
+        <input id="setWinTarget" type="number" min="1" max="100" />
+      </label>
+      <label>Skips per turn:
+        <input id="setSkips" type="number" min="0" max="10" />
+      </label>
+      <p class="hint" style="margin:0 0 6px">0 = strict rules (no skip button). Default 1.</p>
+      <label>Team A name: <input id="setTeamA" type="text" maxlength="24" /></label>
+      <div class="swatch-row">
+        <span class="swatch-label">Team A color:</span>
+        <div class="swatch-grid" id="swatchA"></div>
+      </div>
+      <label>Team B name: <input id="setTeamB" type="text" maxlength="24" /></label>
+      <div class="swatch-row">
+        <span class="swatch-label">Team B color:</span>
+        <div class="swatch-grid" id="swatchB"></div>
+      </div>
+    </section>
+
+    <section class="drawer-card">
+      <h3>Deck</h3>
+      <label>Active deck:
+        <select id="setDeckSelect"></select>
+      </label>
+      <div class="row">
+        <button id="setLoadDeck" class="primary">Load deck</button>
+        <a href="/designer.html" target="_blank" class="link">designer →</a>
+      </div>
+      <p class="hint" id="setDeckStatus">—</p>
+    </section>
+
+    <section class="drawer-card" id="setStartSection">
+      <h3>Start</h3>
+      <button id="setStartGame" class="primary big">Start game</button>
+      <p class="hint" id="setStartHint">—</p>
+    </section>
+
+    <section class="drawer-card" id="setTurnSection">
+      <h3>Turn controls</h3>
+      <p class="hint">Normally the clue-giver's phone handles these. Use here as a referee backup.</p>
+      <div class="row">
+        <button id="setPrev" class="ghost">◀ prev player</button>
+        <button id="setNext" class="ghost">next player ▶</button>
+        <button id="setEndTurn" class="danger">End turn now</button>
+      </div>
+      <div class="row">
+        <button id="setRoll" class="primary">Roll</button>
+        <button id="setReveal" class="primary">Reveal card</button>
+      </div>
+      <div class="row">
+        <button id="setGot" class="good">Got it (+1)</button>
+        <button id="setFoul" class="danger">Foul</button>
+        <button id="setSkip" class="ghost">Skip</button>
+      </div>
+    </section>
+
+    <section class="drawer-card">
+      <h3>Players in this room</h3>
+      <p class="hint">Tap a player to make them the active clue-giver.</p>
+      <div class="players-mini" id="setPlayers"></div>
+    </section>
+
+    <section class="drawer-card">
+      <h3>Room</h3>
+      <label>Change passphrase:
+        <input id="setPassphrase" type="text" maxlength="64" autocomplete="off" placeholder="new passphrase" data-lpignore="true" data-1p-ignore="true" data-form-type="other" name="roomSecret" />
+      </label>
+      <div class="row">
+        <button id="setSavePassphrase" class="primary">Save</button>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button id="setResetGame" class="danger">Reset game</button>
+        <button id="setDeleteRoom" class="danger">Delete room</button>
+      </div>
+    </section>
+  </aside>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/client.js"></script>
+  <script src="/js/player.js"></script>
+</body>
+</html>

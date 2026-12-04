@@ -10,6 +10,10 @@ WORKDIR /app
 ENV NODE_ENV=production \
     PORT=3000
 
+# su-exec lets the entrypoint chown the mounted volume as root, then drop to
+# the unprivileged `node` user before starting the server.
+RUN apk add --no-cache su-exec
+
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json ./
 COPY package-lock.json* ./
@@ -20,11 +24,11 @@ COPY public ./public
 # seeds it on first boot if cards.json isn't there yet.
 COPY cards.json /app/cards.seed.json
 
-RUN printf '#!/bin/sh\nset -e\nmkdir -p /app/data\nif [ ! -f /app/data/cards.json ]; then\n  cp /app/cards.seed.json /app/data/cards.json\nfi\nln -sfn /app/data/cards.json /app/cards.json\nexec node server.js\n' > /entrypoint.sh \
+RUN printf '#!/bin/sh\nset -e\nmkdir -p /app/data\nchown -R node:node /app/data\nif [ ! -f /app/data/cards.json ]; then\n  cp /app/cards.seed.json /app/data/cards.json\n  chown node:node /app/data/cards.json\nfi\nln -sfn /app/data/cards.json /app/cards.json\nexec su-exec node:node node server.js\n' > /entrypoint.sh \
     && chmod +x /entrypoint.sh \
     && chown -R node:node /app
 
-USER node
+# Entrypoint runs as root to fix volume perms, then drops to `node`.
 EXPOSE 3000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

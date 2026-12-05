@@ -69,7 +69,17 @@ button.rules-btn {
   padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 8px;
 }
 .qr-cell img { width: 180px; height: 180px; image-rendering: pixelated; background: #fff; }
-.qr-cell .slot-label { font-weight: 700; font-size: 1.2rem; }
+a.slot-label {
+  display: inline-block;
+  font-weight: 700; font-size: 1.1rem;
+  padding: 8px 16px;
+  background: #1d1340; color: #fff;
+  border-radius: 8px;
+  text-decoration: none;
+  transition: filter 0.1s, transform 0.05s;
+}
+a.slot-label:hover { filter: brightness(1.3); }
+a.slot-label:active { transform: translateY(1px); }
 .qr-cell .status { font-size: 0.9rem; color: #555; }
 .qr-cell.joined .status { color: var(--good); }
 

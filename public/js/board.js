@@ -87,10 +87,11 @@
       const cell = document.createElement('div');
       cell.className = 'qr-cell' + (p.joined ? ' joined' : '');
       const url = `${base}?room=${encodeURIComponent(s.code)}&slot=${i}` + (pass ? `&pass=${encodeURIComponent(pass)}` : '');
+      const joinedStatus = p.joined ? (p.ready ? '✓ Ready: ' + (p.name || '?') : 'Named: ' + (p.name || '?')) : '';
       cell.innerHTML =
         `<img src="/qr?data=${encodeURIComponent(url)}" alt="QR for slot ${i + 1}" />` +
-        `<div class="slot-label">Slot ${i + 1} · ${p.teamId || ''}</div>` +
-        `<div class="status">${p.joined ? (p.ready ? '✓ Ready: ' + (p.name || '?') : 'Named: ' + (p.name || '?')) : 'Scan to join'}</div>`;
+        `<a class="slot-label" href="${url}" target="_blank" rel="noopener">Slot ${i + 1} · ${p.teamId || ''}</a>` +
+        (joinedStatus ? `<div class="status">${joinedStatus}</div>` : '');
       $qrGrid.appendChild(cell);
     }
   }

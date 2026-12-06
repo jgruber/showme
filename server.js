@@ -233,6 +233,7 @@ function publicState(room) {
 // ---------- express + sockets ----------
 const app = express();
 app.use(express.json());
+app.use('/room-client', express.static(path.join(__dirname, 'node_modules/room-client-node/browser')));
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/qr', async (req, res) => {
@@ -887,7 +888,11 @@ io.on('connection', (socket) => {
 // Bootstrap the default room so it's always reachable.
 newRoom(DEFAULT_ROOM);
 
-server.listen(PORT, () => {
-  // eslint-disable-next-line no-console
-  console.log(`Show Me Don't Tell Me server listening on :${PORT} (default room ${DEFAULT_ROOM})`);
-});
+if (require.main === module) {
+  server.listen(PORT, () => {
+    // eslint-disable-next-line no-console
+    console.log(`Show Me Don't Tell Me server listening on :${PORT} (default room ${DEFAULT_ROOM})`);
+  });
+}
+
+module.exports = { app, server, io };

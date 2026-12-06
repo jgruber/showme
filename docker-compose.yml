@@ -1,6 +1,15 @@
 services:
   showme:
+    # The production deployment pulls the published image from GHCR.
+    # For a local build (dev or test), un-comment the `build:` block
+    # below and run `docker compose build`. Note the release workflow
+    # at .github/workflows/release.yml needs the same additional-
+    # context setup to work on CI; see repo README for details.
     image: ghcr.io/jgruber/showme:latest
+    # build:
+    #   context: .
+    #   additional_contexts:
+    #     room-client-node: ../room-client-node
     container_name: showme
     restart: unless-stopped
     ports:
@@ -9,7 +18,9 @@ services:
       PORT: "3000"
       NODE_ENV: "production"
     volumes:
-      - showme_data:/app/data
+      # Mount point moved from /app/data → /app/showmedonttellme/data
+      # to make room for the sibling package at /app/room-client-node.
+      - showme_data:/app/showmedonttellme/data
 
 volumes:
   showme_data:

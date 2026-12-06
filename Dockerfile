@@ -1,12 +1,14 @@
 # syntax=docker/dockerfile:1.6
 
-FROM node:22-alpine AS deps
+FROM node:22-alpine
 WORKDIR /app
-COPY package.json package-lock.json* ./
-RUN if [ -f package-lock.json ]; then npm ci --omit=dev; else npm install --omit=dev; fi
 
-FROM node:22-alpine AS runtime
-WORKDIR /app
+# Sibling package. See docker-compose.yml → build.additional_contexts.
+# The file:../room-client-node dep in package.json resolves because
+# node_modules/room-client-node is an npm-created symlink to this dir.
+COPY --from=room-client-node / /app/room-client-node/
+
+WORKDIR /app/showmedonttellme
 ENV NODE_ENV=production \
     PORT=3000
 
@@ -14,17 +16,18 @@ ENV NODE_ENV=production \
 # the unprivileged `node` user before starting the server.
 RUN apk add --no-cache su-exec
 
-COPY --from=deps /app/node_modules ./node_modules
-COPY package.json ./
-COPY package-lock.json* ./
+COPY package.json package-lock.json* ./
+RUN if [ -f package-lock.json ]; then npm ci --omit=dev; else npm install --omit=dev; fi
+
 COPY server.js ./
 COPY public ./public
 
-# Seed deck file. At runtime /app/data is mounted as a volume; the entrypoint
-# seeds it on first boot if cards.json isn't there yet.
-COPY cards.json /app/cards.seed.json
+# Seed deck file. At runtime /app/showmedonttellme/data is mounted as a
+# volume; the entrypoint seeds it on first boot if cards.json isn't there
+# yet.
+COPY cards.json /app/showmedonttellme/cards.seed.json
 
-RUN printf '#!/bin/sh\nset -e\nmkdir -p /app/data\nchown -R node:node /app/data\nif [ ! -f /app/data/cards.json ]; then\n  cp /app/cards.seed.json /app/data/cards.json\n  chown node:node /app/data/cards.json\nfi\nln -sfn /app/data/cards.json /app/cards.json\nexec su-exec node:node node server.js\n' > /entrypoint.sh \
+RUN printf '#!/bin/sh\nset -e\ncd /app/showmedonttellme\nmkdir -p data\nchown -R node:node data\nif [ ! -f data/cards.json ]; then\n  cp cards.seed.json data/cards.json\n  chown node:node data/cards.json\nfi\nln -sfn data/cards.json cards.json\nexec su-exec node:node node server.js\n' > /entrypoint.sh \
     && chmod +x /entrypoint.sh \
     && chown -R node:node /app
 

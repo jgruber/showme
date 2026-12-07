@@ -56,6 +56,13 @@
         <p class="hint" id="guesserRule"></p>
         <div class="phone-timer" id="phoneTimer">—</div>
       </div>
+      <!-- End-of-game action row. The server auto-resets a few seconds after
+           a win; these buttons let players act now rather than wait. -->
+      <div class="end-actions" id="endGameActions" hidden>
+        <button id="endPlayAgain" class="primary" type="button">Play another game</button>
+        <button id="endDeleteRoom" class="danger" type="button">Delete room</button>
+        <button id="endExit" class="ghost" type="button">Exit to home</button>
+      </div>
     </section>
 
     <!-- Your turn as clue-giver -->
@@ -84,6 +91,13 @@
           <div class="card-mode">
             <span id="performMode">—</span> <span class="hint" id="performRule"></span>
           </div>
+        </div>
+        <!-- Persistent rule chip: keeps the die-face rule visible after
+             the initial roll card has gone away. Stays through the whole
+             perform block so a brain-fade can't lose the rule. -->
+        <div class="rule-chip" id="performRuleChip" hidden>
+          <span class="rule-chip-face" id="performRuleFace">—</span>
+          <span class="rule-chip-text" id="performRuleText">—</span>
         </div>
         <div class="phone-timer big-timer" id="phoneTimerActive">—</div>
         <div class="row">
@@ -129,6 +143,11 @@
         <input id="setSkips" type="number" min="0" max="10" />
       </label>
       <p class="hint" style="margin:0 0 6px">0 = strict rules (no skip button). Default 1.</p>
+      <label class="hourglass-toggle">
+        <input id="setAutoReset" type="checkbox" />
+        Auto-reset to lobby 30 s after a winner
+      </label>
+      <p class="hint" style="margin:0 0 6px">Off (default) lets the host decide what to do next. On replaces the winner screen with a countdown.</p>
       <label>Team A name: <input id="setTeamA" type="text" maxlength="24" /></label>
       <div class="swatch-row">
         <span class="swatch-label">Team A color:</span>
@@ -150,6 +169,8 @@
         <button id="setLoadDeck" class="primary">Load deck</button>
         <a href="/designer.html" target="_blank" class="link">designer →</a>
       </div>
+      <!-- Lobby-only preview of the selected deck. -->
+      <div class="deck-preview" id="deckPreview" hidden></div>
       <p class="hint" id="setDeckStatus">—</p>
     </section>
 

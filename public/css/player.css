@@ -136,3 +136,32 @@ button.gear:hover { background: rgba(255,255,255,0.08); }
 .drawer-card .row { margin-top: 10px; }
 .drawer-card a.link { margin-left: auto; align-self: center; }
 .drawer-card button { flex-shrink: 0; }
+
+/* --- End-of-game action row --- */
+.end-actions {
+  display: flex; flex-direction: column; gap: 10px;
+  margin-top: 16px;
+}
+.end-actions button { padding: 12px; font-size: 1rem; width: 100%; }
+
+/* --- Persistent rule chip during perform --- */
+.rule-chip {
+  display: flex; gap: 10px; align-items: baseline;
+  background: rgba(255,255,255,0.08); padding: 8px 12px; border-radius: 8px;
+  margin: 10px 0; font-size: 0.95rem;
+}
+.rule-chip .rule-chip-face { font-weight: 700; color: #fcbf49; }
+.rule-chip .rule-chip-text { opacity: 0.85; }
+
+/* --- Skip count tag in players mini --- */
+.ptskips { opacity: 0.7; font-size: 0.85em; }
+
+/* --- Deck preview in settings --- */
+.deck-preview {
+  background: rgba(0,0,0,0.25); padding: 10px 12px; border-radius: 8px;
+  margin-top: 10px; font-size: 0.9rem;
+}
+.deck-preview-label { font-weight: 600; opacity: 0.8; margin-bottom: 6px; }
+.deck-preview-card { display: flex; gap: 8px; align-items: baseline; margin: 2px 0; }
+.dpc-topic { color: #fcbf49; font-weight: 600; }
+.dpc-subject { opacity: 0.9; }

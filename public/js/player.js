@@ -174,11 +174,14 @@
       b.className = taken ? 'ghost slot-btn' : 'primary slot-btn';
       b.textContent = `Slot ${i + 1}${taken ? ' (' + (s.players[i].name || 'taken') + ')' : ''}`;
       b.addEventListener('click', () => {
+        // Rebind slot on the live socket: no reload needed. The server
+        // picks up the new slot on the next player:setName, and until
+        // then the client just re-renders against the same stream.
         mySlot = i;
         const u = new URL(window.location.href);
         u.searchParams.set('slot', i);
         history.replaceState(null, '', u.toString());
-        socket.disconnect(); window.location.reload();
+        if (lastState) onState(lastState);
       });
       $slotButtons.appendChild(b);
     }
@@ -214,6 +217,19 @@
       $performRule.textContent = info.rule;
       $revealBlock.className = 'mode-' + s.die.face;
       $performBlock.className = 'mode-' + s.die.face;
+      // Persistent rule chip under the card: survives the whole turn so
+      // the clue-giver can re-read the die-face rule without losing the
+      // beat. Mirrors $performRule but stays visually anchored.
+      const chip = document.getElementById('performRuleChip');
+      if (chip) {
+        chip.hidden = false;
+        chip.className = 'rule-chip mode-' + s.die.face;
+        document.getElementById('performRuleFace').textContent = info.label;
+        document.getElementById('performRuleText').textContent = info.rule;
+      }
+    } else {
+      const chip = document.getElementById('performRuleChip');
+      if (chip) chip.hidden = true;
     }
 
     if (s.phase === 'performing') {
@@ -231,13 +247,40 @@
     }
   }
 
+  // Short beep via WebAudio so we don't need a sound file. Browsers block
+  // audio without a user gesture, so we lazily construct the ctx and only
+  // ever beep once per tick-second.
+  let audioCtx = null;
+  let lastBeepSec = -1;
+  function beep(hz, ms) {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = hz;
+      gain.gain.value = 0.15;
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + ms / 1000);
+    } catch (_) { /* audio unavailable */ }
+  }
   function renderPhoneTimer(s, el) {
     if (timerHandle) { clearInterval(timerHandle); timerHandle = null; }
-    if (!s.timer) { el.textContent = '—'; el.classList.remove('warning'); return; }
+    if (!s.timer) { el.textContent = '—'; el.classList.remove('warning'); lastBeepSec = -1; return; }
     function tick() {
       const remaining = Math.max(0, Math.ceil((s.timer.expiresAt - Date.now()) / 1000));
       el.textContent = remaining + 's';
       if (remaining <= 10) el.classList.add('warning'); else el.classList.remove('warning');
+      // End-tick audio on the perform device only (el matches the big timer
+      // on the active player's phone). One beep per second from 5 → 1, a
+      // slightly longer tone at 0.
+      const isActiveTimer = el && el.id === 'phoneTimerActive';
+      if (isActiveTimer && remaining !== lastBeepSec) {
+        if (remaining > 0 && remaining <= 5) beep(880, 80);
+        else if (remaining === 0) beep(440, 240);
+        lastBeepSec = remaining;
+      }
       if (remaining <= 0 && timerHandle) { clearInterval(timerHandle); timerHandle = null; }
     }
     tick();
@@ -271,11 +314,19 @@
       if (!p) continue;
       const d = document.createElement('div');
       d.className = 'pm' + (p.ready ? ' ready' : '') + (s.activeSlot === i ? ' active' : '');
-      d.innerHTML = `<span class="ptname">${p.name || 'Slot ' + (i + 1)}</span> <span class="ptteam">(${p.teamId})</span>`;
+      const skips = (s.skipsByPlayer && s.skipsByPlayer[String(i)]) || 0;
+      const skipsLabel = skips > 0 ? ` <span class="ptskips" title="Skips used this game">· ${skips} skip${skips === 1 ? '' : 's'}</span>` : '';
+      d.innerHTML = `<span class="ptname">${p.name || 'Slot ' + (i + 1)}</span> <span class="ptteam">(${p.teamId})</span>${skipsLabel}`;
       d.title = 'Tap to make this slot the active clue-giver';
       d.addEventListener('click', () => socket.emit('host:setActive', { slot: i }));
       el.appendChild(d);
     }
+  }
+
+  function escapeHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, (c) => (
+      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+    ));
   }
 
   // ---------------- settings drawer ----------------
@@ -311,6 +362,12 @@
     // budget mid-turn). Disable the input outside lobby, with a title hint.
     $setSkips.disabled = s.phase !== 'lobby';
     $setSkips.title = s.phase === 'lobby' ? '' : 'Lobby only.';
+    // Auto-reset-on-winner toggle. Live-settable in any phase; server honours
+    // the toggle immediately when the room is already in 'over'.
+    const $setAutoReset = document.getElementById('setAutoReset');
+    if ($setAutoReset && document.activeElement !== $setAutoReset) {
+      $setAutoReset.checked = !!s.autoResetEnabled;
+    }
     const tA = s.teams.find((t) => t.id === 'A');
     const tB = s.teams.find((t) => t.id === 'B');
     if (tA && document.activeElement !== $setTeamA) $setTeamA.value = tA.name;
@@ -344,6 +401,23 @@
     $setDeckStatus.textContent = s.deckInfo && s.deckInfo.deckName
       ? `Loaded: ${s.deckInfo.deckName} — ${s.deckInfo.remaining}/${s.deckInfo.count} remaining`
       : 'No deck loaded yet — pick one and press Load.';
+    // Render a short preview of the selected deck so a planner can judge
+    // tone without opening the designer. Lobby-only so mid-game players
+    // aren't spoiled.
+    const previewEl = document.getElementById('deckPreview');
+    if (previewEl) {
+      const selId = $setDeckSelect.value || s.activeDeckId;
+      const d = (s.availableDecks || []).find((x) => x.id === selId);
+      if (!d || !d.previews || !d.previews.length || s.phase !== 'lobby') {
+        previewEl.hidden = true;
+      } else {
+        previewEl.hidden = false;
+        previewEl.innerHTML = '<div class="deck-preview-label">Sample cards</div>'
+          + d.previews.map((c) =>
+            `<div class="deck-preview-card"><span class="dpc-topic">${escapeHtml(c.topic)}</span><span class="dpc-subject">${escapeHtml(c.subject)}</span></div>`
+          ).join('');
+      }
+    }
 
     // Start button + hint
     const joined = s.players.slice(0, s.numPlayers).filter((p) => p.joined && p.ready);
@@ -405,6 +479,9 @@
   $setTurnSeconds.addEventListener('change', () => socket.emit('host:setTurnSeconds', { seconds: Number($setTurnSeconds.value) }));
   $setWinTarget.addEventListener('change', () => socket.emit('host:setWinTarget', { target: Number($setWinTarget.value) }));
   $setSkips.addEventListener('change', () => socket.emit('host:setSkipsPerTurn', { skips: Number($setSkips.value) }));
+  const $setAutoReset = document.getElementById('setAutoReset');
+  if ($setAutoReset) $setAutoReset.addEventListener('change', () =>
+    socket.emit('host:setAutoReset', { enabled: $setAutoReset.checked }));
   $setTeamA.addEventListener('change', () => socket.emit('host:setTeamName', { teamId: 'A', name: $setTeamA.value }));
   $setTeamB.addEventListener('change', () => socket.emit('host:setTeamName', { teamId: 'B', name: $setTeamB.value }));
 
@@ -412,6 +489,11 @@
     socket.emit('host:loadDeck', { deckId: $setDeckSelect.value }, (reply) => {
       if (!reply || !reply.ok) alert('Could not load deck: ' + ((reply && reply.error) || 'unknown'));
     });
+  });
+  // Re-render the deck preview when the user flips through the dropdown
+  // so they can taste each option without having to Load it first.
+  $setDeckSelect.addEventListener('change', () => {
+    if (lastState) renderSettings(lastState);
   });
   $setStartGame.addEventListener('click', () => {
     socket.emit('host:startGame', null, (reply) => {
@@ -456,8 +538,34 @@
   $setDeleteRoom.addEventListener('click', () => {
     if (!confirm('Delete this room? Everyone will be disconnected.')) return;
     socket.emit('host:deleteRoom', null, (reply) => {
-      if (reply && reply.ok) window.location.href = '/';
+      if (reply && reply.ok) window.location.replace('/');
       else alert('Could not delete: ' + ((reply && reply.error) || 'unknown'));
     });
+  });
+
+  // ---- End-of-game action row. Any player can trigger these (no separate
+  // host role here). The server's auto-reset kicks in a few seconds after a
+  // win, but the buttons let players act now rather than wait. ----
+  const $endActions = document.getElementById('endGameActions');
+  const $endPlayAgain = document.getElementById('endPlayAgain');
+  const $endDeleteRoom = document.getElementById('endDeleteRoom');
+  const $endExit = document.getElementById('endExit');
+  if ($endPlayAgain) {
+    $endPlayAgain.addEventListener('click', () => socket.emit('host:resetGame'));
+  }
+  if ($endDeleteRoom) {
+    $endDeleteRoom.addEventListener('click', () => {
+      if (!confirm('Delete this room? Everyone will be disconnected.')) return;
+      socket.emit('host:deleteRoom', null, (reply) => {
+        if (reply && reply.ok) window.location.replace('/');
+        else alert('Could not delete: ' + ((reply && reply.error) || 'unknown'));
+      });
+    });
+  }
+  if ($endExit) {
+    $endExit.addEventListener('click', () => window.location.replace('/'));
+  }
+  socket.on('state', (s) => {
+    if ($endActions) $endActions.hidden = !s || s.phase !== 'over';
   });
 })();

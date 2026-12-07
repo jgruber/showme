@@ -21,3 +21,29 @@ window.SMDTM.connect = function (role, extra, onState, onPrivateCard) {
   });
   return sock;
 };
+
+// QR join-token flow — same logic as picturethis. On landing with
+// ?join=TOKEN, redeem for the passphrase and reload clean.
+(function redeemJoinToken() {
+  const u = new URL(window.location.href);
+  const token = u.searchParams.get('join');
+  if (!token) return;
+  const room = (u.searchParams.get('room') || SMDTM.room || 'LOBBY').toUpperCase();
+  fetch(`/api/rooms/${encodeURIComponent(room)}/redeemJoinToken`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token }),
+  }).then((r) => r.json()).then((j) => {
+    if (!j || !j.ok) {
+      u.searchParams.delete('join');
+      history.replaceState(null, '', u.toString());
+      return;
+    }
+    try { localStorage.setItem('smdtm:pass:' + room, j.passphrase || ''); } catch (_) {}
+    u.searchParams.delete('join');
+    window.location.replace(u.toString());
+  }).catch(() => {
+    u.searchParams.delete('join');
+    history.replaceState(null, '', u.toString());
+  });
+})();

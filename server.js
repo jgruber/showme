@@ -34,6 +34,7 @@
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
+const crypto = require('crypto');
 const express = require('express');
 const QRCode = require('qrcode');
 const { Server } = require('socket.io');
@@ -174,12 +175,36 @@ function newRoom(code) {
     message: null,
     autoResetTimer: null,
     autoResetTimerId: null,
+    // Auto-reset is opt-in. When off (default) the winner screen stays
+    // put and the host decides whether to Play Again / Reset / Delete.
+    // When on, we schedule the 30 s countdown as before.
+    autoResetEnabled: false,
+    // Running count of skips used by each player across the whole game,
+    // keyed by slot. Lets planners see who's been using the skip budget.
+    skipsByPlayer: {},
     deckId: null,
     deckName: null,
     deck: loadCards(),
+    // One-shot QR join tokens — same flow as picturethis. Board mints
+    // on render; scanning phone redeems for the passphrase.
+    joinTokens: new Map(),
   };
   rooms.set(code, room);
   return room;
+}
+
+const JOIN_TOKEN_TTL_MS = 10 * 60 * 1000;
+function pruneJoinTokens(room) {
+  const now = Date.now();
+  for (const [t, entry] of room.joinTokens) {
+    if (entry.expiresAt <= now) room.joinTokens.delete(t);
+  }
+}
+function mintJoinToken(room) {
+  pruneJoinTokens(room);
+  const token = crypto.randomBytes(16).toString('base64url');
+  room.joinTokens.set(token, { expiresAt: Date.now() + JOIN_TOKEN_TTL_MS });
+  return { token, expiresAt: Date.now() + JOIN_TOKEN_TTL_MS, ttlMs: JOIN_TOKEN_TTL_MS };
 }
 
 function getRoom(code) {
@@ -215,13 +240,24 @@ function publicState(room) {
     timer: room.timer,
     message: room.message,
     autoResetTimer: room.autoResetTimer,
+    autoResetEnabled: !!room.autoResetEnabled,
+    skipsByPlayer: room.skipsByPlayer || {},
     deckInfo: {
       count: room.deck.length,
       remaining: room.drawPool.length,
       deckName: room.deckName,
     },
     // Enough of the deck for the designer dropdowns / host info — titles only
-    availableDecks: loadData().decks.map((d) => ({ id: d.id, name: d.name, count: d.cards.length })),
+    availableDecks: loadData().decks.map((d) => ({
+      id: d.id,
+      name: d.name,
+      count: d.cards.length,
+      // Up to three subject previews per deck so Settings can show a taste
+      // of tone without dumping the whole deck over the wire. Topics aren't
+      // sensitive but subjects can spoil solos — sampling is fine for a
+      // lobby-time glance, and the preview button is lobby-only.
+      previews: d.cards.slice(0, 3).map((c) => ({ topic: c.topic, subject: c.subject })),
+    })),
     activeDeckId: loadData().activeDeckId,
     config: {
       dieFaces: DIE_FACES,
@@ -249,6 +285,29 @@ app.get('/qr', async (req, res) => {
 });
 
 app.get('/healthz', (req, res) => res.json({ ok: true, rooms: [...rooms.keys()] }));
+
+// One-shot QR join-token mint + redeem (same as picturethis).
+app.post('/api/rooms/:code/joinToken', (req, res) => {
+  const code = String(req.params.code || '').toUpperCase();
+  const room = rooms.get(code);
+  if (!room) return res.status(404).json({ ok: false, error: 'not_found' });
+  const supplied = String((req.body && req.body.passphrase) || '');
+  if (room.passphrase && room.passphrase !== supplied) {
+    return res.status(403).json({ ok: false, error: 'passphrase_required' });
+  }
+  res.json({ ok: true, ...mintJoinToken(room) });
+});
+app.post('/api/rooms/:code/redeemJoinToken', (req, res) => {
+  const code = String(req.params.code || '').toUpperCase();
+  const room = rooms.get(code);
+  if (!room) return res.status(404).json({ ok: false, error: 'not_found' });
+  const token = String((req.body && req.body.token) || '');
+  pruneJoinTokens(room);
+  const entry = room.joinTokens.get(token);
+  if (!entry) return res.status(404).json({ ok: false, error: 'bad_or_expired_token' });
+  room.joinTokens.delete(token);
+  res.json({ ok: true, passphrase: room.passphrase || '' });
+});
 
 app.get('/api/rooms', (req, res) => {
   const list = [...rooms.values()].map((r) => ({
@@ -533,7 +592,9 @@ function endTurn(room, reason) {
     room.winner = { teamId: winner.id, teamName: winner.name, score: winner.score };
     room.phase = 'over';
     setMsg(room, `${winner.name} wins with ${winner.score}!`, 8000);
-    scheduleAutoReset(room);
+    // Only schedule the auto-reset when the host explicitly opted in. Off by
+    // default so a surprise countdown doesn't rip the winner screen away.
+    if (room.autoResetEnabled) scheduleAutoReset(room);
   } else {
     setMsg(room, reason === 'timeout' ? "Time's up!" : 'Turn ended.', 2500);
     // Schedule the hand-off to the next clue-giver. Use the turn timer slot
@@ -570,6 +631,7 @@ function resetGame(room) {
   room.privateCard = null;
   room.drawPool = [];
   room.winner = null;
+  room.skipsByPlayer = {};
   room.deckId = null;
   room.deckName = null;
   // Reload the (possibly edited) deck from disk.
@@ -662,6 +724,19 @@ io.on('connection', (socket) => {
     const room = rooms.get(socket.data.room);
     if (!room) return;
     room.winTarget = Math.max(1, Math.min(100, Number(target) || 10));
+    broadcast(room);
+  });
+
+  socket.on('host:setAutoReset', ({ enabled }) => {
+    const room = rooms.get(socket.data.room);
+    if (!room) return;
+    room.autoResetEnabled = !!enabled;
+    // If the game's already in `over` phase, honour the toggle live:
+    // turning on starts the countdown, turning off cancels it.
+    if (room.phase === 'over') {
+      if (room.autoResetEnabled) scheduleAutoReset(room);
+      else clearAutoReset(room);
+    }
     broadcast(room);
   });
 
@@ -875,6 +950,10 @@ io.on('connection', (socket) => {
       return;
     }
     room.turnSkipsUsed++;
+    if (room.activeSlot != null) {
+      const key = String(room.activeSlot);
+      room.skipsByPlayer[key] = (room.skipsByPlayer[key] || 0) + 1;
+    }
     resolveCurrentCard(room, 'skipped');
     drawFollowupCard(room);
     broadcast(room);

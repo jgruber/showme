@@ -78,15 +78,43 @@
     }
   }
 
+  // One-shot join-token cache, same shape as picturethis's board.
+  let joinToken = null;
+  let joinTokenExpiresAt = 0;
+  let joinTokenInFlight = null;
+  let qrTokenInUse = null;
+  async function ensureJoinToken(code) {
+    const pass = SMDTM.getPassphrase();
+    if (!pass) return '';
+    const now = Date.now();
+    if (joinToken && now < joinTokenExpiresAt - 60000) return joinToken;
+    if (joinTokenInFlight) return joinTokenInFlight;
+    joinTokenInFlight = fetch(`/api/rooms/${encodeURIComponent(code)}/joinToken`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ passphrase: pass }),
+    }).then((r) => r.json()).then((j) => {
+      joinTokenInFlight = null;
+      if (!j || !j.ok) return '';
+      joinToken = j.token; joinTokenExpiresAt = j.expiresAt; return joinToken;
+    }).catch(() => { joinTokenInFlight = null; return ''; });
+    return joinTokenInFlight;
+  }
+
   function renderLobby(s) {
     $qrGrid.innerHTML = '';
     const base = `${location.origin}/player.html`;
     const pass = SMDTM.getPassphrase();
+    if (pass) ensureJoinToken(s.code).then((tk) => {
+      if (tk && tk !== qrTokenInUse) renderLobby(s);
+    });
+    qrTokenInUse = joinToken;
     for (let i = 0; i < s.numPlayers; i++) {
       const p = s.players[i] || {};
       const cell = document.createElement('div');
       cell.className = 'qr-cell' + (p.joined ? ' joined' : '');
-      const url = `${base}?room=${encodeURIComponent(s.code)}&slot=${i}` + (pass ? `&pass=${encodeURIComponent(pass)}` : '');
+      let url = `${base}?room=${encodeURIComponent(s.code)}&slot=${i}`;
+      if (joinToken) url += `&join=${encodeURIComponent(joinToken)}`;
+      else if (pass) url += `&pass=${encodeURIComponent(pass)}`;
       const joinedStatus = p.joined ? (p.ready ? '✓ Ready: ' + (p.name || '?') : 'Named: ' + (p.name || '?')) : '';
       cell.innerHTML =
         `<img src="/qr?data=${encodeURIComponent(url)}" alt="QR for slot ${i + 1}" />` +

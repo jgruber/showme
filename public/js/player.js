@@ -470,8 +470,10 @@
   $revealBtn.addEventListener('click', () => socket.emit('player:revealCard'));
   $gotBtn.addEventListener('click', () => socket.emit('player:gotIt'));
   $skipBtn.addEventListener('click', () => socket.emit('player:skip'));
-  $foulBtn.addEventListener('click', () => {
-    if (confirm('Broke the rule? Discard this card and draw a new one?')) socket.emit('player:foul');
+  $foulBtn.addEventListener('click', async () => {
+    const ok = await modalConfirm('Broke the rule? Discard this card and draw a new one?',
+      { title: 'Foul', okText: 'Discard card' });
+    if (ok) socket.emit('player:foul');
   });
 
   // --- bindings: settings drawer ---
@@ -487,7 +489,7 @@
 
   $setLoadDeck.addEventListener('click', () => {
     socket.emit('host:loadDeck', { deckId: $setDeckSelect.value }, (reply) => {
-      if (!reply || !reply.ok) alert('Could not load deck: ' + ((reply && reply.error) || 'unknown'));
+      if (!reply || !reply.ok) modalAlert('Could not load deck: ' + ((reply && reply.error) || 'unknown'), { title: 'Load failed' });
     });
   });
   // Re-render the deck preview when the user flips through the dropdown
@@ -498,7 +500,7 @@
   $setStartGame.addEventListener('click', () => {
     socket.emit('host:startGame', null, (reply) => {
       if (reply && reply.ok) closeDrawer();
-      else alert('Could not start: ' + ((reply && reply.error) || 'unknown'));
+      else modalAlert('Could not start: ' + ((reply && reply.error) || 'unknown'), { title: 'Start failed' });
     });
   });
 
@@ -528,18 +530,22 @@
       if (reply && reply.ok) {
         SMDTM.setPassphrase(p);
         $setPassphrase.value = '';
-        alert('Passphrase updated.');
+        modalAlert('Passphrase updated.', { title: 'Saved' });
       }
     });
   });
-  $setResetGame.addEventListener('click', () => {
-    if (confirm('Reset the game? Clears players and scores.')) socket.emit('host:resetGame');
+  $setResetGame.addEventListener('click', async () => {
+    const ok = await modalConfirm('Reset the game? Clears players and scores.',
+      { title: 'Reset game', okText: 'Reset', danger: true });
+    if (ok) socket.emit('host:resetGame');
   });
-  $setDeleteRoom.addEventListener('click', () => {
-    if (!confirm('Delete this room? Everyone will be disconnected.')) return;
+  $setDeleteRoom.addEventListener('click', async () => {
+    const ok = await modalConfirm('Delete this room? Everyone will be disconnected.',
+      { title: 'Delete room', okText: 'Delete', danger: true });
+    if (!ok) return;
     socket.emit('host:deleteRoom', null, (reply) => {
       if (reply && reply.ok) window.location.replace('/');
-      else alert('Could not delete: ' + ((reply && reply.error) || 'unknown'));
+      else modalAlert('Could not delete: ' + ((reply && reply.error) || 'unknown'), { title: 'Delete failed' });
     });
   });
 
@@ -554,11 +560,13 @@
     $endPlayAgain.addEventListener('click', () => socket.emit('host:resetGame'));
   }
   if ($endDeleteRoom) {
-    $endDeleteRoom.addEventListener('click', () => {
-      if (!confirm('Delete this room? Everyone will be disconnected.')) return;
+    $endDeleteRoom.addEventListener('click', async () => {
+      const ok = await modalConfirm('Delete this room? Everyone will be disconnected.',
+        { title: 'Delete room', okText: 'Delete', danger: true });
+      if (!ok) return;
       socket.emit('host:deleteRoom', null, (reply) => {
         if (reply && reply.ok) window.location.replace('/');
-        else alert('Could not delete: ' + ((reply && reply.error) || 'unknown'));
+        else modalAlert('Could not delete: ' + ((reply && reply.error) || 'unknown'), { title: 'Delete failed' });
       });
     });
   }

@@ -64,16 +64,17 @@
     const d = currentDeck(); if (!d) return;
     const r = await fetch(`/api/decks/${encodeURIComponent(d.id)}/activate`, { method: 'POST' });
     const j = await r.json();
-    if (!j.ok) return alert('Could not activate: ' + j.error);
+    if (!j.ok) return modalAlert('Could not activate: ' + j.error, { title: 'Activate failed' });
     await reload();
   });
 
   $deleteDeck.addEventListener('click', async () => {
     const d = currentDeck(); if (!d) return;
-    if (!confirm(`Delete deck "${d.name}"?`)) return;
+    const ok = await modalConfirm(`Delete deck "${d.name}"?`, { title: 'Delete deck', okText: 'Delete', danger: true });
+    if (!ok) return;
     const r = await fetch(`/api/decks/${encodeURIComponent(d.id)}`, { method: 'DELETE' });
     const j = await r.json();
-    if (!j.ok) return alert('Could not delete: ' + j.error);
+    if (!j.ok) return modalAlert('Could not delete: ' + j.error, { title: 'Delete failed' });
     await reload();
   });
 
@@ -85,7 +86,7 @@
       body: JSON.stringify({ name }),
     });
     const j = await r.json();
-    if (!j.ok) return alert('Could not create: ' + j.error);
+    if (!j.ok) return modalAlert('Could not create: ' + j.error, { title: 'Create failed' });
     $newDeckName.value = '';
     await reload();
     $deckSelect.value = j.id;
@@ -100,7 +101,7 @@
       body: JSON.stringify({ name }),
     });
     const j = await r.json();
-    if (!j.ok) return alert('Could not rename: ' + j.error);
+    if (!j.ok) return modalAlert('Could not rename: ' + j.error, { title: 'Rename failed' });
     await reload();
   });
 
@@ -112,9 +113,9 @@
       body: JSON.stringify({ cards }),
     });
     const j = await r.json();
-    if (!j.ok) return alert('Could not save: ' + j.error);
+    if (!j.ok) return modalAlert('Could not save: ' + j.error, { title: 'Save failed' });
     await reload();
-    alert(`Saved ${cards.length} cards.`);
+    modalAlert(`Saved ${cards.length} cards.`, { title: 'Deck saved' });
   });
 
   reload();

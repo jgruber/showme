@@ -165,3 +165,17 @@ button.gear:hover { background: rgba(255,255,255,0.08); }
 .deck-preview-card { display: flex; gap: 8px; align-items: baseline; margin: 2px 0; }
 .dpc-topic { color: #fcbf49; font-weight: 600; }
 .dpc-subject { opacity: 0.9; }
+
+/* --- Cancel link under slot/name entry cards --- */
+.card-cancel {
+  display: block;
+  margin: 14px auto 0;
+  background: none;
+  border: none;
+  color: var(--dim, #8a8a95);
+  text-decoration: underline;
+  cursor: pointer;
+  font-size: 0.9rem;
+  padding: 6px 10px;
+}
+.card-cancel:hover { color: var(--fg, #fff); }

@@ -105,6 +105,11 @@
 
     renderSettings(s);
 
+    // Topbar brand + pencil: keep the shown name in sync with the server
+    // and only show the pencil once a name is actually registered.
+    $brand.textContent = (me && me.name) ? me.name : `Player ${mySlot + 1}`;
+    $editNameBtn.hidden = !(me && me.name);
+
     // Lobby: name entry until ready
     if (s.phase === 'lobby' && !me.ready) {
       $slotPicker.hidden = true;
@@ -164,6 +169,8 @@
   function showSlotPicker(s) {
     $slotPicker.hidden = false;
     $nameEntry.hidden = true;
+    const $edit = document.getElementById('editNameBtn');
+    if ($edit) $edit.hidden = true;
     $waitPanel.hidden = true;
     $turnPanel.hidden = true;
     $lobbyStatus.hidden = true;
@@ -458,6 +465,21 @@
 
     renderPlayersMini(s, $setPlayers);
   }
+
+  // Pencil icon in the topbar: change the player's name mid-game without
+  // dropping their seat or ready status.
+  const $editNameBtn = document.getElementById('editNameBtn');
+  const $brand = document.getElementById('brand');
+  $editNameBtn.addEventListener('click', async () => {
+    if (mySlot == null) return;
+    const current = (lastState && lastState.players && lastState.players[mySlot] && lastState.players[mySlot].name) || '';
+    const next = await window.modalPrompt('Change your name', {
+      defaultValue: current, okText: 'Save', placeholder: `Player ${mySlot + 1}`, allowEmpty: true,
+    });
+    if (next == null) return;
+    const trimmed = String(next).trim().slice(0, 24) || `Player ${mySlot + 1}`;
+    socket.emit('player:setName', { slot: mySlot, name: trimmed });
+  });
 
   // --- bindings: ready / slot ---
   $readyBtn.addEventListener('click', () => {

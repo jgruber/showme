@@ -96,14 +96,17 @@
     lastState = s;
     document.getElementById('roomCode').textContent = s.code;
 
+    // Populate the settings drawer regardless of whether the client has
+    // picked a slot yet — otherwise the slot-picker page opens an empty
+    // drawer. The drawer is the same host surface for every player view.
+    renderSettings(s);
+
     if (mySlot == null) {
       showSlotPicker(s);
       return;
     }
     const me = s.players[mySlot];
     if (!me) { showSlotPicker(s); return; }
-
-    renderSettings(s);
 
     // Topbar brand + pencil: keep the shown name in sync with the server
     // and only show the pencil once a name is actually registered.
@@ -418,23 +421,6 @@
     $setDeckStatus.textContent = s.deckInfo && s.deckInfo.deckName
       ? `Loaded: ${s.deckInfo.deckName} — ${s.deckInfo.remaining}/${s.deckInfo.count} remaining`
       : 'No deck loaded yet — pick one and press Load.';
-    // Render a short preview of the selected deck so a planner can judge
-    // tone without opening the designer. Lobby-only so mid-game players
-    // aren't spoiled.
-    const previewEl = document.getElementById('deckPreview');
-    if (previewEl) {
-      const selId = $setDeckSelect.value || s.activeDeckId;
-      const d = (s.availableDecks || []).find((x) => x.id === selId);
-      if (!d || !d.previews || !d.previews.length || s.phase !== 'lobby') {
-        previewEl.hidden = true;
-      } else {
-        previewEl.hidden = false;
-        previewEl.innerHTML = '<div class="deck-preview-label">Sample cards</div>'
-          + d.previews.map((c) =>
-            `<div class="deck-preview-card"><span class="dpc-topic">${escapeHtml(c.topic)}</span><span class="dpc-subject">${escapeHtml(c.subject)}</span></div>`
-          ).join('');
-      }
-    }
 
     // Start button + hint
     const joined = s.players.slice(0, s.numPlayers).filter((p) => p.joined && p.ready);

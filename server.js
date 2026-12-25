@@ -247,16 +247,12 @@ function publicState(room) {
       remaining: room.drawPool.length,
       deckName: room.deckName,
     },
-    // Enough of the deck for the designer dropdowns / host info — titles only
+    // Deck titles only — no card samples. A player peeking at state would
+    // otherwise see subjects they might later need to guess.
     availableDecks: loadData().decks.map((d) => ({
       id: d.id,
       name: d.name,
       count: d.cards.length,
-      // Up to three subject previews per deck so Settings can show a taste
-      // of tone without dumping the whole deck over the wire. Topics aren't
-      // sensitive but subjects can spoil solos — sampling is fine for a
-      // lobby-time glance, and the preview button is lobby-only.
-      previews: d.cards.slice(0, 3).map((c) => ({ topic: c.topic, subject: c.subject })),
     })),
     activeDeckId: loadData().activeDeckId,
     config: {

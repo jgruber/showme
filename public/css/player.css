@@ -160,16 +160,6 @@ button.gear:hover { background: rgba(255,255,255,0.08); }
 /* --- Skip count tag in players mini --- */
 .ptskips { opacity: 0.7; font-size: 0.85em; }
 
-/* --- Deck preview in settings --- */
-.deck-preview {
-  background: rgba(0,0,0,0.25); padding: 10px 12px; border-radius: 8px;
-  margin-top: 10px; font-size: 0.9rem;
-}
-.deck-preview-label { font-weight: 600; opacity: 0.8; margin-bottom: 6px; }
-.deck-preview-card { display: flex; gap: 8px; align-items: baseline; margin: 2px 0; }
-.dpc-topic { color: #fcbf49; font-weight: 600; }
-.dpc-subject { opacity: 0.9; }
-
 /* --- Cancel link under slot/name entry cards --- */
 .card-cancel {
   display: block;

@@ -1,6 +1,6 @@
 (function () {
   document.getElementById('roomCode').textContent = SMDTM.room;
-  SMDTM.connect('board', null, onState);
+  const socket = SMDTM.connect('board', null, onState);
 
   const $lobby = document.getElementById('lobby');
   const $play = document.getElementById('play');
@@ -50,9 +50,12 @@
   let lastDieIdx = null;
   let currentDieRotation = 0;
   let timerAnimHandle = null;
+  let lastState = null;
 
   function onState(s) {
+    lastState = s;
     document.getElementById('roomCode').textContent = s.code;
+    renderSettings(s);
 
     // Tint board background with the active clue-giver's team color (if any).
     const active = s.activeSlot != null ? s.players[s.activeSlot] : null;
@@ -242,4 +245,230 @@
     }
     tick();
   }
+
+  // ---------------- host controls drawer ----------------
+  // Mirror of the player screen's settings drawer. Lives on the board so
+  // someone at the TV can host a room (configure, load deck, start, referee)
+  // without needing a phone. Emits the same `host:*` events the player
+  // drawer does; server doesn't distinguish by caller role.
+
+  const $openSettings = document.getElementById('openSettings');
+  const $closeSettings = document.getElementById('closeSettings');
+  const $settingsDrawer = document.getElementById('settingsDrawer');
+  const $settingsBackdrop = document.getElementById('settingsBackdrop');
+  const $setNumPlayers = document.getElementById('setNumPlayers');
+  const $setTurnSeconds = document.getElementById('setTurnSeconds');
+  const $setWinTarget = document.getElementById('setWinTarget');
+  const $setSkips = document.getElementById('setSkips');
+  const $setAutoReset = document.getElementById('setAutoReset');
+  const $setTeamA = document.getElementById('setTeamA');
+  const $setTeamB = document.getElementById('setTeamB');
+  const $swatchA = document.getElementById('swatchA');
+  const $swatchB = document.getElementById('swatchB');
+  const $setDeckSelect = document.getElementById('setDeckSelect');
+  const $setLoadDeck = document.getElementById('setLoadDeck');
+  const $setDeckStatus = document.getElementById('setDeckStatus');
+  const $setStartGame = document.getElementById('setStartGame');
+  const $setStartHint = document.getElementById('setStartHint');
+  const $setStartSection = document.getElementById('setStartSection');
+  const $setTurnSection = document.getElementById('setTurnSection');
+  const $setPrev = document.getElementById('setPrev');
+  const $setNext = document.getElementById('setNext');
+  const $setEndTurn = document.getElementById('setEndTurn');
+  const $setRoll = document.getElementById('setRoll');
+  const $setReveal = document.getElementById('setReveal');
+  const $setGot = document.getElementById('setGot');
+  const $setFoul = document.getElementById('setFoul');
+  const $setSkip = document.getElementById('setSkip');
+  const $setPlayers = document.getElementById('setPlayers');
+  const $setPassphrase = document.getElementById('setPassphrase');
+  const $setSavePassphrase = document.getElementById('setSavePassphrase');
+  const $setResetGame = document.getElementById('setResetGame');
+  const $setDeleteRoom = document.getElementById('setDeleteRoom');
+
+  function openDrawer() {
+    $settingsDrawer.hidden = false;
+    $settingsBackdrop.hidden = false;
+    requestAnimationFrame(() => {
+      $settingsDrawer.classList.add('open');
+      $settingsBackdrop.classList.add('open');
+    });
+  }
+  function closeDrawer() {
+    $settingsDrawer.classList.remove('open');
+    $settingsBackdrop.classList.remove('open');
+    setTimeout(() => {
+      $settingsDrawer.hidden = true;
+      $settingsBackdrop.hidden = true;
+    }, 250);
+  }
+  $openSettings.addEventListener('click', openDrawer);
+  $closeSettings.addEventListener('click', closeDrawer);
+  $settingsBackdrop.addEventListener('click', closeDrawer);
+  // Escape closes the drawer first; the rules overlay keydown handler above
+  // runs too, but closeRules on a hidden overlay is a no-op.
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$settingsDrawer.hidden) { e.preventDefault(); closeDrawer(); }
+  });
+
+  function renderSwatches(container, palette, selected, teamId, enabled) {
+    const want = `${palette.length}|${selected || ''}|${enabled ? 1 : 0}`;
+    if (container.dataset.state === want) return;
+    container.dataset.state = want;
+    container.innerHTML = '';
+    for (const color of palette) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'swatch' + (color === selected ? ' selected' : '');
+      b.style.background = color;
+      b.title = color;
+      b.disabled = !enabled;
+      b.addEventListener('click', () => socket.emit('host:setTeamColor', { teamId, color }));
+      container.appendChild(b);
+    }
+  }
+
+  function renderPlayersMini(s, el) {
+    el.innerHTML = '';
+    for (let i = 0; i < s.numPlayers; i++) {
+      const p = s.players[i];
+      if (!p) continue;
+      const d = document.createElement('div');
+      d.className = 'pm' + (p.ready ? ' ready' : '') + (s.activeSlot === i ? ' active' : '');
+      const skips = (s.skipsByPlayer && s.skipsByPlayer[String(i)]) || 0;
+      const skipsLabel = skips > 0 ? ` <span class="ptskips" title="Skips used this game">· ${skips} skip${skips === 1 ? '' : 's'}</span>` : '';
+      d.innerHTML = `<span class="ptname">${p.name || 'Slot ' + (i + 1)}</span> <span class="ptteam">(${p.teamId})</span>${skipsLabel}`;
+      d.title = 'Tap to make this slot the active clue-giver';
+      d.addEventListener('click', () => socket.emit('host:setActive', { slot: i }));
+      el.appendChild(d);
+    }
+  }
+
+  function renderSettings(s) {
+    if (document.activeElement !== $setNumPlayers) $setNumPlayers.value = s.numPlayers;
+    if (document.activeElement !== $setTurnSeconds) $setTurnSeconds.value = s.turnSeconds;
+    if (document.activeElement !== $setWinTarget) $setWinTarget.value = s.winTarget;
+    if (document.activeElement !== $setSkips) $setSkips.value = s.skipsPerTurn;
+    $setSkips.disabled = s.phase !== 'lobby';
+    $setSkips.title = s.phase === 'lobby' ? '' : 'Lobby only.';
+    if ($setAutoReset && document.activeElement !== $setAutoReset) {
+      $setAutoReset.checked = !!s.autoResetEnabled;
+    }
+    const tA = s.teams.find((t) => t.id === 'A');
+    const tB = s.teams.find((t) => t.id === 'B');
+    if (tA && document.activeElement !== $setTeamA) $setTeamA.value = tA.name;
+    if (tB && document.activeElement !== $setTeamB) $setTeamB.value = tB.name;
+
+    const palette = (s.config && s.config.teamPalette) || [];
+    renderSwatches($swatchA, palette, tA ? tA.color : null, 'A', s.phase === 'lobby');
+    renderSwatches($swatchB, palette, tB ? tB.color : null, 'B', s.phase === 'lobby');
+
+    // Deck select. Preserve the dropdown's current pick on re-render.
+    const prev = $setDeckSelect.value;
+    $setDeckSelect.innerHTML = '';
+    for (const d of (s.availableDecks || [])) {
+      const opt = document.createElement('option');
+      opt.value = d.id;
+      opt.textContent = `${d.name} (${d.count})${d.id === s.activeDeckId ? ' ★' : ''}`;
+      $setDeckSelect.appendChild(opt);
+    }
+    $setDeckSelect.value = prev || s.activeDeckId;
+    $setDeckStatus.textContent = s.deckInfo && s.deckInfo.deckName
+      ? `Loaded: ${s.deckInfo.deckName} — ${s.deckInfo.remaining}/${s.deckInfo.count} remaining`
+      : 'No deck loaded yet — pick one and press Load.';
+
+    const joined = s.players.slice(0, s.numPlayers).filter((p) => p.joined && p.ready);
+    const teamsRepresented = new Set(joined.map((p) => p.teamId));
+    const canStart = s.phase === 'lobby' && joined.length >= 2 && teamsRepresented.size >= 2 && s.deckInfo && s.deckInfo.count > 0;
+    $setStartGame.disabled = !canStart;
+    $setStartHint.textContent = canStart
+      ? 'Ready when you are.'
+      : s.phase !== 'lobby' ? 'Game already in progress.'
+      : joined.length < 2 ? 'Need ≥ 2 ready players.'
+      : teamsRepresented.size < 2 ? 'Both teams need at least one player.'
+      : !(s.deckInfo && s.deckInfo.count > 0) ? 'Load a deck first.' : '—';
+    $setStartSection.hidden = s.phase !== 'lobby';
+
+    $setTurnSection.hidden = s.phase === 'lobby' || s.phase === 'over';
+    const perf = s.phase === 'performing';
+    const played = s.phase === 'playing' || s.phase === 'performing' || s.phase === 'turn-ended';
+    $setRoll.disabled = s.phase !== 'playing';
+    $setReveal.disabled = s.phase !== 'playing' || !s.die;
+    $setGot.disabled = !perf;
+    $setFoul.disabled = !perf;
+    $setSkip.disabled = !perf || (s.turnSkipsRemaining || 0) <= 0;
+    $setSkip.textContent = `Skip (${s.turnSkipsRemaining || 0})`;
+    $setEndTurn.disabled = !played;
+    $setPrev.disabled = !played;
+    $setNext.disabled = !played;
+
+    renderPlayersMini(s, $setPlayers);
+  }
+
+  // Bindings (same host:* events the player drawer uses).
+  $setNumPlayers.addEventListener('change', () => socket.emit('host:setNumPlayers', { numPlayers: Number($setNumPlayers.value) }));
+  $setTurnSeconds.addEventListener('change', () => socket.emit('host:setTurnSeconds', { seconds: Number($setTurnSeconds.value) }));
+  $setWinTarget.addEventListener('change', () => socket.emit('host:setWinTarget', { target: Number($setWinTarget.value) }));
+  $setSkips.addEventListener('change', () => socket.emit('host:setSkipsPerTurn', { skips: Number($setSkips.value) }));
+  if ($setAutoReset) $setAutoReset.addEventListener('change', () =>
+    socket.emit('host:setAutoReset', { enabled: $setAutoReset.checked }));
+  $setTeamA.addEventListener('change', () => socket.emit('host:setTeamName', { teamId: 'A', name: $setTeamA.value }));
+  $setTeamB.addEventListener('change', () => socket.emit('host:setTeamName', { teamId: 'B', name: $setTeamB.value }));
+
+  $setLoadDeck.addEventListener('click', () => {
+    socket.emit('host:loadDeck', { deckId: $setDeckSelect.value }, (reply) => {
+      if (!reply || !reply.ok) window.modalAlert('Could not load deck: ' + ((reply && reply.error) || 'unknown'), { title: 'Load failed' });
+    });
+  });
+  $setStartGame.addEventListener('click', () => {
+    socket.emit('host:startGame', null, (reply) => {
+      if (reply && reply.ok) closeDrawer();
+      else window.modalAlert('Could not start: ' + ((reply && reply.error) || 'unknown'), { title: 'Start failed' });
+    });
+  });
+
+  $setPrev.addEventListener('click', () => {
+    if (!lastState) return;
+    const n = lastState.numPlayers;
+    const cur = lastState.activeSlot ?? 0;
+    for (let step = 1; step < n; step++) {
+      const slot = (cur - step + n) % n;
+      if (lastState.players[slot] && lastState.players[slot].joined) {
+        socket.emit('host:setActive', { slot }); return;
+      }
+    }
+  });
+  $setNext.addEventListener('click', () => socket.emit('host:nextTurn'));
+  $setEndTurn.addEventListener('click', () => socket.emit('host:endTurn'));
+  $setRoll.addEventListener('click', () => socket.emit('player:roll'));
+  $setReveal.addEventListener('click', () => socket.emit('player:revealCard'));
+  $setGot.addEventListener('click', () => socket.emit('player:gotIt'));
+  $setFoul.addEventListener('click', () => socket.emit('player:foul'));
+  $setSkip.addEventListener('click', () => socket.emit('player:skip'));
+
+  $setSavePassphrase.addEventListener('click', () => {
+    const p = $setPassphrase.value.trim();
+    if (!p) return;
+    socket.emit('host:setPassphrase', { passphrase: p }, (reply) => {
+      if (reply && reply.ok) {
+        SMDTM.setPassphrase(p);
+        $setPassphrase.value = '';
+        window.modalAlert('Passphrase updated.', { title: 'Saved' });
+      }
+    });
+  });
+  $setResetGame.addEventListener('click', async () => {
+    const ok = await window.modalConfirm('Reset the game? Clears players and scores.',
+      { title: 'Reset game', okText: 'Reset', danger: true });
+    if (ok) socket.emit('host:resetGame');
+  });
+  $setDeleteRoom.addEventListener('click', async () => {
+    const ok = await window.modalConfirm('Delete this room? Everyone will be disconnected.',
+      { title: 'Delete room', okText: 'Delete', danger: true });
+    if (!ok) return;
+    socket.emit('host:deleteRoom', null, (reply) => {
+      if (reply && reply.ok) window.location.replace('/');
+      else window.modalAlert('Could not delete: ' + ((reply && reply.error) || 'unknown'), { title: 'Delete failed' });
+    });
+  });
 })();

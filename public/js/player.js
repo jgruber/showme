@@ -319,7 +319,16 @@
 
   function renderPlayersMini(s, el) {
     el.innerHTML = '';
-    for (let i = 0; i < s.numPlayers; i++) {
+    // Group by team (A before B), stable-sorted on original slot within a team.
+    const indices = Array.from({ length: s.numPlayers }, (_, i) => i);
+    indices.sort((a, b) => {
+      const ta = (s.players[a] || {}).teamId || 'Z';
+      const tb = (s.players[b] || {}).teamId || 'Z';
+      if (ta < tb) return -1;
+      if (ta > tb) return 1;
+      return a - b;
+    });
+    for (const i of indices) {
       const p = s.players[i];
       if (!p) continue;
       const d = document.createElement('div');

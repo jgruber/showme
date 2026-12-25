@@ -111,7 +111,17 @@
       if (tk && tk !== qrTokenInUse) renderLobby(s);
     });
     qrTokenInUse = joinToken;
-    for (let i = 0; i < s.numPlayers; i++) {
+    // Group the QR tiles by team so Team A slots render first, then Team B.
+    // Stable sort preserves slot order within each team.
+    const indices = Array.from({ length: s.numPlayers }, (_, i) => i);
+    indices.sort((a, b) => {
+      const ta = (s.players[a] || {}).teamId || 'Z';
+      const tb = (s.players[b] || {}).teamId || 'Z';
+      if (ta < tb) return -1;
+      if (ta > tb) return 1;
+      return a - b;
+    });
+    for (const i of indices) {
       const p = s.players[i] || {};
       const cell = document.createElement('div');
       cell.className = 'qr-cell' + (p.joined ? ' joined' : '');

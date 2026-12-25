@@ -61,14 +61,14 @@ button.rules-btn {
 /* ---- lobby ---- */
 .lobby { text-align: center; }
 .qr-grid {
-  display: grid; gap: 20px; margin: 20px 0;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  display: grid; gap: 12px; margin: 20px 0;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
 }
 .qr-cell {
-  background: #fff; color: #111; border-radius: 12px;
-  padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  background: #fff; color: #111; border-radius: 10px;
+  padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px;
 }
-.qr-cell img { width: 180px; height: 180px; image-rendering: pixelated; background: #fff; }
+.qr-cell img { width: 90px; height: 90px; image-rendering: pixelated; background: #fff; }
 a.slot-label {
   display: inline-block;
   font-weight: 700; font-size: 1.1rem;

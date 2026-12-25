@@ -4,7 +4,7 @@
 window.SMDTM = RoomClient.create({
   globalName:   'SMDTM',
   storagePrefix:'smdtm:pass:',
-  defaultRoom:  'LOBBY',
+  defaultRoom:  'SHOWME',
   accent:       '#fcbf49',
   bgGradient:   'linear-gradient(135deg, #2a1b55 0%, #5a3dad 50%, #2a1b55 100%)',
 });
@@ -28,7 +28,7 @@ window.SMDTM.connect = function (role, extra, onState, onPrivateCard) {
   const u = new URL(window.location.href);
   const token = u.searchParams.get('join');
   if (!token) return;
-  const room = (u.searchParams.get('room') || SMDTM.room || 'LOBBY').toUpperCase();
+  const room = (u.searchParams.get('room') || SMDTM.room || 'SHOWME').toUpperCase();
   fetch(`/api/rooms/${encodeURIComponent(room)}/redeemJoinToken`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

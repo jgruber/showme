@@ -1,5 +1,5 @@
 (function () {
-  const DEFAULT_ROOM = 'LOBBY';
+  const DEFAULT_ROOM = 'SHOWME';
   const STORAGE_KEY = 'smdtm:lastRoom';
 
   const $roomInput = document.getElementById('roomInput');

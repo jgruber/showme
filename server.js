@@ -41,8 +41,8 @@ const { Server } = require('socket.io');
 
 const CARDS_FILE = path.join(__dirname, 'cards.json');
 const PORT = parseInt(process.env.PORT || '3000', 10);
-const DEFAULT_ROOM = 'LOBBY';
-const DEFAULT_PASSPHRASE = process.env.SMDTM_DEFAULT_PASSPHRASE || 'show';
+const DEFAULT_ROOM = 'SHOWME';
+const DEFAULT_PASSPHRASE = process.env.SMDTM_DEFAULT_PASSPHRASE || 'showme';
 
 // ---------- card-deck persistence ----------
 // Disk layout: { activeDeckId, decks: [{ id, name, cards: [{id,topic,subject}] }] }
